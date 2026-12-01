@@ -245,6 +245,42 @@ Use `errors.Is` to pick the exit code. Don't compare error strings.
 > `func run(args []string, stdout, stderr io.Writer) int`, then do
 > `os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))`. Code that calls
 > `os.Exit` deep inside is hard to test, and it skips `defer`s.
+>
+> Inside `run`, don't use the global `flag.Parse()` / `flag.Args()`. Those
+> read `os.Args` behind your back (`flag.Parse()` is just
+> `flag.CommandLine.Parse(os.Args[1:])`). Create your own `FlagSet` and parse
+> the `args` you were given:
+>
+> ```go
+> func run(args []string, stdout, stderr io.Writer) int {
+>     fs := flag.NewFlagSet("tempconv", flag.ContinueOnError)
+>     fs.SetOutput(stderr)
+>     from := fs.String("from", "C", "input unit")
+>     // ... define -to and -v the same way
+>
+>     if err := fs.Parse(args); err != nil { // args = os.Args[1:] in production
+>         return 2
+>     }
+>     rest := fs.Args() // what's left after the flags: the VALUE
+>     // ... validate rest, convert, print to stdout, return the exit code
+> }
+>
+> func main() {
+>     os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+> }
+> ```
+>
+> Why a fresh `FlagSet` instead of the global one?
+>
+> - **Testable:** a test can call `run([]string{"-from", "K", "0"}, &out, &errOut)`
+>   and check the output and exit code. No need to build the binary or touch `os.Args`.
+> - **Safe to call more than once:** defining `-from` twice on the global
+>   `FlagSet` panics (`flag redefined: from`). A new `FlagSet` per call doesn't.
+> - **You handle the errors:** the global `FlagSet` uses `flag.ExitOnError`, so
+>   a bad flag calls `os.Exit(2)` from inside `flag`. With `ContinueOnError` you
+>   get an `error` back and choose the exit code yourself.
+> - **Output goes where you say:** `fs.SetOutput(stderr)` sends `flag`'s usage
+>   and error messages to the writer you were given, not always to `os.Stderr`.
 
 ### Examples
 
