@@ -1,5 +1,8 @@
 # Reference solutions are for the instructor only — never publish them.
-solution/
+# They live in a private repo and are symlinked in as exercise-*/solution.
+# No trailing slash: "solution/" would match directories only, and a symlink
+# isn't a directory, so the link itself would be committed.
+solution
 
 # Serena (local code-assistant cache)
 .serena/
