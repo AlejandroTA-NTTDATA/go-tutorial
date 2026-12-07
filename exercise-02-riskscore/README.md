@@ -78,7 +78,15 @@ mkdir riskscore && cd riskscore
 mise use go@1.27.4
 go mod init github.com/<your-github-user>/riskscore
 go get go.mongodb.org/mongo-driver/v2/mongo
+
+# the scoring contract (§3) and the seed data (§2.4), from your clone of this repo
+cp -r /path/to/go-tutorial/exercise-02-riskscore/starter/. .
+mkdir -p mongo/seed && cp /path/to/go-tutorial/exercise-02-riskscore/data/*.json mongo/seed/
 ```
+
+> `cp -r starter/. .` copies the *contents* of `starter/` (the trailing `/.`
+> means "what's inside") into the current folder, so you get
+> `internal/scoring/scoring.go` rather than `starter/internal/...`.
 
 > ⚠️ Use the driver's **v2** module (`go.mongodb.org/mongo-driver/v2/...`).
 > Most blog posts still show v1 (`go.mongodb.org/mongo-driver/mongo`), and the
@@ -96,7 +104,7 @@ riskscore/
 ├── main.go                     # package main: config, wiring, server, shutdown
 └── internal/
     ├── scoring/
-    │   ├── scoring.go          # package scoring: PURE logic, no I/O
+    │   ├── scoring.go          # package scoring: PURE logic, no I/O (from the starter)
     │   └── scoring_test.go     # package scoring_test: YOUR tests (§7.1)
     ├── store/
     │   └── store.go            # package store: everything that talks to MongoDB
@@ -287,7 +295,7 @@ The data is provided in [`data/`](data/). Loading it is your job:
 | `u-alice` | `10.0.0.1`, `10.0.0.2` | 100 | 1000 | 10 | 5 |
 | `u-bob` | `192.168.1.10` | 50 | 2000 | 3 | 0 |
 
-Copy the files into your project (e.g. `mongo/seed/`) and import them
+You copied them into `mongo/seed/` in §1. Import them
 **automatically** when the stack starts (§2.1). The `mongo:8.0` image ships
 `mongoimport`.
 
@@ -328,8 +336,28 @@ files contain fixed `_id` values? What would `--mode=insert` do without them?)
 
 ## 3. The scoring package: `internal/scoring`
 
-Pure Go: **no** MongoDB, **no** HTTP, **no** logging, **no** goroutines. It
-must export **exactly** this API:
+Pure Go: **no** MongoDB, **no** HTTP, **no** logging, **no** goroutines.
+
+You get this package's API as a **starter file**:
+[`starter/internal/scoring/scoring.go`](starter/internal/scoring/scoring.go)
+(copied in §1). It declares the types and a `Score` that panics with `TODO`.
+**Implement `Score`, and don't rename or remove anything.** `riskcheck`, your
+API and MongoDB all depend on these exact names and `bson` tags. You may add
+unexported helpers and more files to the package.
+
+> Go has no separate "interface files" like C headers or Java interfaces: a
+> package's contract is simply its exported (capitalised) declarations. So the
+> contract comes as a normal `.go` file with the bodies left to write.
+>
+> Why give you the types instead of asking you to type them? They're the
+> agreement between the parts, not the lesson. And a typo in a `bson` tag
+> **compiles fine**: the field then silently decodes as zero, and your
+> program behaves as if every user had no history.
+>
+> In contrast, you'll design the `Store` interface in `internal/api`
+> yourself (§7.2).
+
+For reference, the API is:
 
 ```go
 package scoring
